@@ -3,7 +3,7 @@
 // =========================================================================
 window.APP_CONFIG = {
   // Aus Supabase: Project Settings -> API (oder Data API)
-  SUPABASE_URL: 'https://wtreadbzvwivwgpzstfw.supabase.co/rest/v1/',
+  SUPABASE_URL: 'https://wtreadbzvwivwgpzstfw.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_rd-5L0vPTNtWS8QeHVExwQ_W5Y1Kugi',
 
   // Karten-Design (kostenlos, ohne API-Key, auf OpenStreetMap-Basis)
