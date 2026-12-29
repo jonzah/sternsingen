@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sternsingen" />
+  <title>Sternsingen Gerlingen</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Vollbild-Karte -->
+  <div id="map" aria-label="Einsatzkarte Gerlingen"></div>
+
+  <!-- Fadenkreuz für "+ Sonderstandort" -->
+  <div id="place-picker-overlay" class="hidden">
+    <div class="picker-top-bar">
+      <div class="picker-search-row">
+        <input id="picker-search-input" type="search" placeholder="Adresse in Gerlingen suchen…" autocomplete="off" />
+        <button id="picker-search-btn" type="button" class="btn-small">Suchen</button>
+      </div>
+      <div id="picker-search-results" class="picker-results hidden"></div>
+      <div class="picker-hint">Karte verschieben, bis das Fadenkreuz auf dem Ort steht (z. B. Rathaus)</div>
+    </div>
+    <div class="crosshair" aria-hidden="true">
+      <div class="crosshair-star">★</div>
+      <div class="crosshair-dot"></div>
+    </div>
+    <div class="picker-bottom-bar">
+      <button id="picker-cancel-btn" type="button" class="btn-secondary btn-lg">Abbrechen</button>
+      <button id="picker-confirm-btn" type="button" class="btn-primary btn-lg">Hier setzen</button>
+    </div>
+  </div>
+
+  <!-- Oberes kompaktes HUD -->
+  <header id="top-hud" class="top-hud">
+    <div class="hud-card">
+      <div class="hud-row-top">
+        <button id="btn-open-menu" type="button" class="progress-trigger" aria-label="Gebiete und Übersicht öffnen">
+          <div class="progress-text-row">
+            <span id="total-pct" class="total-pct">0 %</span>
+            <span id="total-counts" class="total-counts">0 / 0 Häuser</span>
+          </div>
+          <div class="progress-track">
+            <div id="total-progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </button>
+
+        <button id="btn-open-places" type="button" class="badge-btn star-badge" aria-label="Sonderstandorte anzeigen">
+          <span>★</span>
+          <span id="places-counts">0/0</span>
+        </button>
+
+        <button id="btn-group-chip" type="button" class="badge-btn group-chip" aria-label="Gruppe wechseln">
+          <span id="group-chip-dot" class="group-dot"></span>
+          <span id="group-chip-label">Gruppe</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="status-row">
+      <button id="sync-pill" type="button" class="status-pill status-live" title="Tippen zum Synchronisieren">
+        <span class="status-dot"></span>
+        <span id="sync-text">Verbinde…</span>
+      </button>
+      <span id="zoom-hint" class="status-pill status-zoom hidden">Zum Abhaken reinzoomen</span>
+    </div>
+
+    <div id="setup-warning-banner" class="warning-banner hidden">
+      <span>⚠️ Noch keine Gebäudedaten geladen – bitte einmalig <code>export_osm_buildings.py</code> ausführen.</span>
+    </div>
+  </header>
+
+  <!-- Toast-Meldung (z. B. Besucht + Rückgängig) -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toast-text"></span>
+    <button id="toast-action" type="button" class="toast-action hidden">Rückgängig</button>
+  </div>
+
+  <!-- Untere Daumen-Leiste (handschuhfreundlich) -->
+  <nav id="bottom-bar" class="bottom-bar" aria-label="Hauptaktionen">
+    <button id="btn-gps-toggle" type="button" class="bar-btn bar-btn-gps">
+      <span class="bar-icon" id="gps-icon">📡</span>
+      <span id="gps-btn-label">GPS teilen</span>
+    </button>
+    <button id="btn-center-me" type="button" class="bar-btn bar-btn-center" aria-label="Auf meine Position zentrieren">
+      <span class="bar-icon">◎</span>
+      <span>Meine Pos.</span>
+    </button>
+    <button id="btn-add-place" type="button" class="bar-btn bar-btn-star">
+      <span class="bar-icon">★+</span>
+      <span>Sonderort</span>
+    </button>
+  </nav>
+
+  <!-- Overlay-Backdrop -->
+  <div id="modal-backdrop" class="backdrop hidden"></div>
+
+  <!-- 1. Token-Gate (falls kein gültiger Geheim-Link geöffnet wurde) -->
+  <section id="screen-token" class="fullscreen-screen hidden" role="dialog" aria-modal="true">
+    <div class="gate-card">
+      <img src="./icon-192.png" alt="Sternsingen Icon" class="gate-icon" />
+      <h1>Sternsingen Gerlingen</h1>
+      <p id="token-msg" class="gate-subtitle">
+        Bitte öffne den Einladungslink der Leitung oder gib den Zugangscode ein.
+      </p>
+      <form id="token-form" class="form-stack">
+        <input id="token-input" type="password" inputmode="text" autocomplete="off" placeholder="Zugangscode eingeben" required />
+        <button id="token-submit-btn" type="submit" class="btn-primary btn-lg">Öffnen</button>
+      </form>
+      <p id="token-error" class="form-error hidden"></p>
+      <button id="btn-preview-mode" type="button" class="btn-link hidden">
+        Karte lokal als Vorschau ansehen (ohne Datenbank)
+      </button>
+      <p class="privacy-mini">
+        Hinweis: Keine Klarnamen eingeben. Dein Standort wird nur aktiv und bei geöffneter App geteilt.
+      </p>
+    </div>
+  </section>
+
+  <!-- 2. Gruppenauswahl -->
+  <section id="sheet-group" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <h2>Welche Gruppe seid ihr?</h2>
+    <p class="privacy-note">
+      Hinweis: Bitte <strong>keine Klarnamen</strong> eingeben. Dein Standort wird nur geteilt, wenn du „GPS teilen“ drückst und die App offen ist.
+    </p>
+    <div id="group-grid" class="group-grid"></div>
+    <div class="field-group">
+      <label for="custom-group-input">Oder eigener Gruppenname:</label>
+      <input id="custom-group-input" type="text" maxlength="32" placeholder="z. B. Gruppe Gold" autocomplete="off" />
+    </div>
+    <div class="field-group">
+      <label for="device-note-input">Stichwort bei aufgeteilter Gruppe (optional, kein Klarname):</label>
+      <input id="device-note-input" type="text" maxlength="20" placeholder="z. B. Nord, Süd, Bollerwagen" autocomplete="off" />
+    </div>
+    <div class="sheet-actions">
+      <button id="group-cancel-btn" type="button" class="btn-secondary btn-lg hidden">Schließen</button>
+      <button id="group-save-btn" type="button" class="btn-primary btn-lg">Übernehmen</button>
+    </div>
+  </section>
+
+  <!-- 3. Gebiets-Detail-Sheet -->
+  <section id="sheet-area" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header-row">
+      <div class="sheet-title-wrap">
+        <span id="area-color-dot" class="area-dot-lg"></span>
+        <h2 id="area-title">Gebiet</h2>
+      </div>
+      <button id="area-close-btn" type="button" class="icon-close-btn" aria-label="Schließen">✕</button>
+    </div>
+    <div class="area-stats">
+      <div class="progress-text-row">
+        <strong id="area-pct">0 %</strong>
+        <span id="area-counts">0 / 0 Häuser besucht</span>
+      </div>
+      <div class="progress-track progress-track-lg">
+        <div id="area-progress-fill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+      <p id="area-claim-info" class="claim-info">Aktuell keine Gruppe zugewiesen</p>
+    </div>
+    <div class="sheet-actions-stack">
+      <button id="area-zoom-btn" type="button" class="btn-primary btn-lg">Reinzoomen &amp; Häuser abhaken</button>
+      <button id="area-claim-btn" type="button" class="btn-secondary btn-lg">Wir übernehmen dieses Gebiet</button>
+    </div>
+  </section>
+
+  <!-- 4. Sicherheitsabfrage (Besucht -> Offen / Löschen) -->
+  <section id="sheet-confirm" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <h2 id="confirm-title">Wirklich zurücksetzen?</h2>
+    <p id="confirm-body" class="confirm-body"></p>
+    <div class="sheet-actions">
+      <button id="confirm-cancel-btn" type="button" class="btn-secondary btn-lg">Abbrechen</button>
+      <button id="confirm-ok-btn" type="button" class="btn-danger btn-lg">Ja, zurücksetzen</button>
+    </div>
+  </section>
+
+  <!-- 5. Sonderstandort Detail -->
+  <section id="sheet-place-detail" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header-row">
+      <div class="sheet-title-wrap">
+        <span id="place-status-icon" class="place-status-icon">★</span>
+        <h2 id="place-detail-title">Sonderstandort</h2>
+      </div>
+      <button id="place-detail-close-btn" type="button" class="icon-close-btn" aria-label="Schließen">✕</button>
+    </div>
+    <div id="place-detail-meta" class="place-meta"></div>
+    <div class="sheet-actions-stack">
+      <button id="place-toggle-done-btn" type="button" class="btn-success btn-lg">Als erledigt abhaken</button>
+      <div class="sheet-actions">
+        <button id="place-edit-btn" type="button" class="btn-secondary btn-lg">Bearbeiten</button>
+        <button id="place-delete-btn" type="button" class="btn-danger-outline btn-lg">Löschen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Sonderstandort Anlegen / Bearbeiten -->
+  <section id="sheet-place-form" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header-row">
+      <h2 id="place-form-title">Neuer Sonderstandort</h2>
+      <button id="place-form-close-btn" type="button" class="icon-close-btn" aria-label="Schließen">✕</button>
+    </div>
+    <form id="place-form" class="form-stack">
+      <div class="field-group">
+        <label for="pf-title">Titel *</label>
+        <input id="pf-title" type="text" maxlength="60" placeholder="z. B. Rathaus, Seniorenheim" required />
+      </div>
+      <div class="field-group">
+        <label for="pf-time">Zeitfenster (optional)</label>
+        <input id="pf-time" type="text" maxlength="40" placeholder="z. B. 11:00–11:30 Uhr" />
+      </div>
+      <div class="field-group">
+        <label for="pf-note">Kurzhinweis (optional, kein Klarname)</label>
+        <input id="pf-note" type="text" maxlength="120" placeholder="z. B. Haupteingang, klingeln" />
+      </div>
+      <div class="field-group">
+        <label for="pf-group">Zugewiesene Gruppe (optional)</label>
+        <select id="pf-group"></select>
+      </div>
+      <div class="sheet-actions">
+        <button id="pf-cancel-btn" type="button" class="btn-secondary btn-lg">Abbrechen</button>
+        <button id="pf-save-btn" type="submit" class="btn-primary btn-lg">Speichern</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 7. Menü / Übersicht (Gebiete, Sonderstandorte, Infos) -->
+  <section id="sheet-menu" class="sheet sheet-tall hidden" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header-row">
+      <h2>Übersicht</h2>
+      <button id="menu-close-btn" type="button" class="icon-close-btn" aria-label="Schließen">✕</button>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="areas">Gebiete</button>
+      <button type="button" class="tab-btn" data-tab="places">★ Sonderorte</button>
+      <button type="button" class="tab-btn" data-tab="info">Optionen</button>
+    </div>
+
+    <div id="tab-areas" class="tab-panel">
+      <div class="list-toolbar">
+        <span id="menu-overall-summary" class="muted-text"></span>
+        <button id="btn-sort-areas" type="button" class="btn-small">Sort: Nr.</button>
+      </div>
+      <div id="areas-list" class="item-list"></div>
+    </div>
+
+    <div id="tab-places" class="tab-panel hidden">
+      <div class="list-toolbar">
+        <label class="checkbox-inline">
+          <input id="filter-my-places" type="checkbox" />
+          <span>Nur unsere Gruppe / offen</span>
+        </label>
+        <button id="btn-menu-add-place" type="button" class="btn-small btn-small-primary">+ Neu</button>
+      </div>
+      <div id="places-list" class="item-list"></div>
+    </div>
+
+    <div id="tab-info" class="tab-panel hidden">
+      <div class="info-box">
+        <div class="info-kv"><span>Aktive Gruppe:</span><strong id="info-group-name">–</strong></div>
+        <div class="info-kv"><span>Geräte-Hinweis:</span><strong id="info-device-note">–</strong></div>
+        <div class="info-kv"><span>Aktive Live-Pins:</span><strong id="info-live-count">0</strong></div>
+        <div class="info-kv"><span>Wartende Offline-Aktionen:</span><strong id="info-queue-count">0</strong></div>
+      </div>
+
+      <div id="live-pins-list" class="live-list"></div>
+
+      <label class="toggle-row">
+        <span>Bildschirm wach halten bei aktivem GPS</span>
+        <input id="toggle-wakelock" type="checkbox" checked />
+      </label>
+
+      <div class="sheet-actions-stack" style="margin-top: 12px;">
+        <button id="btn-change-group" type="button" class="btn-secondary btn-lg">Gruppe / Stichwort wechseln</button>
+        <button id="btn-force-sync" type="button" class="btn-secondary btn-lg">Jetzt synchronisieren</button>
+        <button id="btn-fit-gerlingen" type="button" class="btn-secondary btn-lg">Gesamtansicht Gerlingen</button>
+        <button id="btn-clear-local" type="button" class="btn-danger-outline btn-lg">Token auf diesem Gerät entfernen</button>
+      </div>
+      <p class="privacy-mini" style="margin-top: 12px;">
+        Datenschutz: Keine Klarnamen, keine Telefonnummern, kein „Niemand da“. Es wird immer nur die letzte Position gespeichert und nach 10 Minuten Inaktivität ausgeblendet.
+      </p>
+      <p class="privacy-mini">
+        Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende · OpenFreeMap / CARTO.
+      </p>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
