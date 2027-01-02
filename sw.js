@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'sg-gerlingen-v1';
+const CACHE_VERSION = 'sg-gerlingen-v2';
 const SHELL_CACHE = `shell-${CACHE_VERSION}`;
 const TILE_CACHE = `tiles-${CACHE_VERSION}`;
 const MAX_TILES = 220;
