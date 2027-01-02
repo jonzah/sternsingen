@@ -840,7 +840,9 @@
         entry = state.personMarkers.get(loc.deviceId);
       }
 
-      entry.el.className = cls;
+      entry.el.classList.add('marker-person');
+      entry.el.classList.toggle('self', Boolean(loc.isSelf));
+      entry.el.querySelector('.marker-person-dot').style.background = loc.color;
       entry.el.querySelector('.marker-person-dot').style.background = loc.color;
       const lblEl = entry.el.querySelector('.marker-person-label');
       lblEl.style.background = loc.color;
