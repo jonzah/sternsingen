@@ -758,7 +758,9 @@
           .addTo(state.map);
         state.specialMarkers.set(place.id, { marker, el });
       } else {
-        entry.el.className = cls;
+        entry.el.classList.add('marker-special');
+        entry.el.classList.toggle('done', Boolean(place.done));
+        entry.el.classList.toggle('open', !place.done);
         entry.el.querySelector('.marker-special-pin').textContent = iconText;
         entry.el.querySelector('.marker-special-label').textContent = titleText;
         entry.marker.setLngLat([place.lng, place.lat]);
