@@ -28,17 +28,14 @@ window.APP_CONFIG = {
   LOCATION_MAX_AGE_MIN: 10,        // Nach 10 Min ohne Ping automatisch ausblenden
 
   // Vordefinierte Gruppen (ohne Klarnamen!)
+  // Vordefinierte Gruppen (ohne Klarnamen!)
   GROUPS: [
-    { name: 'Gruppe Stern',  color: '#eab308' },
-    { name: 'Gruppe Engel',  color: '#2563eb' },
-    { name: 'Gruppe Komet',  color: '#dc2626' },
-    { name: 'Gruppe Krone',  color: '#7c3aed' },
-    { name: 'Gruppe König',  color: '#059669' },
-    { name: 'Gruppe Licht',  color: '#ea580c' },
-    { name: 'Gruppe Kerze',  color: '#0891b2' },
-    { name: 'Gruppe Bote',   color: '#db2777' },
-    { name: 'Gruppe Frieden',color: '#4f46e5' },
-    { name: 'Gruppe Hirte',  color: '#65a30d' }
+    { name: 'Gruppe Stern',   color: '#eab308' },
+    { name: 'Gruppe Dreieck', color: '#2563eb' },
+    { name: 'Gruppe Viereck', color: '#dc2626' },
+    { name: 'Gruppe Haus',    color: '#7c3aed' },
+    { name: 'Gruppe Kreis',   color: '#0891b2' },
+    { name: 'Gruppe H',       color: '#db2777' }
   ],
 
   // Ersatzfarben für selbst eingegebene Gruppennamen
